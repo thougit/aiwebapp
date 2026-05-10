@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Picker Wheel - Random Decision Maker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #b2beb5; }
+        .canvas-container { position: relative; width: 100%; max-width: 500px; aspect-ratio: 1/1; }
+        #wheelCanvas { width: 100%; height: 100%; }
+        .spin-btn {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 60px;
+            height: 60px;
+            background: #212121;
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            cursor: pointer;
+            user-select: none;
+            z-index: 10;
+            border: 4px solid #fff;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            transition: transform 0.1s;
+        }
+        .spin-btn:active { transform: translate(-50%, -50%) scale(0.9); }
+        .pointer {
+            position: absolute;
+            top: 50%;
+            right: -10px;
+            transform: translateY(-50%);
+            width: 0; 
+            height: 0; 
+            border-top: 15px solid transparent;
+            border-bottom: 15px solid transparent;
+            border-right: 30px solid #212121;
+            z-index: 20;
+        }
+        textarea { resize: none; }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #888; border-radius: 4px; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-white border-b px-6 py-3 flex justify-between items-center shadow-sm">
+        <div class="flex items-center gap-2">
+            <div class="w-8 h-8 bg-yellow-500 rounded-full flex items-center justify-center text-white font-bold">P</div>
+            <h1 class="text-xl font-bold text-gray-800">Picker Wheel</h1>
+        </div>
+        <div class="hidden md:flex gap-6 text-sm font-medium text-gray-600">
+            <button class="hover:text-black">Switch Wheel</button>
+            <button class="hover:text-black">File</button>
+            <button class="hover:text-black">Settings</button>
+            <button class="bg-green-100 text-green-700 px-3 py-1 rounded-md">Share</button>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow flex flex-col lg:flex-row items-center justify-center p-4 lg:p-10 gap-10 max-w-7xl mx-auto w-full">
+        
+        <!-- Left Side: Wheel -->
+        <div class="w-full lg:w-1/2 flex flex-col items-center">
+            <div class="text-left w-full mb-6">
+                <h2 class="text-3xl font-bold text-gray-800">Picker Wheel</h2>
+                <p class="text-gray-600">Help you to make a random decision</p>
+            </div>
+
+            <div class="bg-white p-8 rounded-xl shadow-xl w-full flex justify-center relative">
+                <div class="canvas-container">
+                    <div class="pointer"></div>
+                    <canvas id="wheelCanvas" width="500" height="500"></canvas>
+                    <div id="spinBtn" class="spin-btn">SPIN</div>
+                </div>
+                
+                <!-- Sound Toggle -->
+                <button id="muteBtn" class="absolute bottom-4 left-4 p-2 bg-gray-100 rounded-full hover:bg-gray-200">
+                    <svg id="soundIcon" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H2v6h4l5 4V5z"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Right Side: Inputs -->
+        <div class="w-full lg:w-1/2 h-full">
+            <div class="bg-white rounded-xl shadow-xl overflow-hidden flex flex-col h-[500px] border border-gray-200">
+                <div class="bg-gray-50 px-4 py-3 border-b flex justify-between items-center">
+                    <div class="flex items-center gap-2">
+                        <span class="bg-green-700 text-white text-xs px-2 py-0.5 rounded font-bold">Main</span>
+                        <span class="font-bold text-gray-700 uppercase tracking-wider">Inputs</span>
+                    </div>
+                    <div class="flex gap-3 text-gray-500">
+                        <button id="shuffleBtn" title="Shuffle" class="hover:text-black">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"></polyline><line x1="4" y1="20" x2="21" y2="3"></line><polyline points="21 16 21 21 16 21"></polyline><line x1="15" y1="15" x2="21" y2="21"></line><line x1="4" y1="4" x2="9" y2="9"></line></svg>
+                        </button>
+                        <button id="resetBtn" title="Reset" class="hover:text-black">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"></path><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"></path></svg>
+                        </button>
+                    </div>
+                </div>
+                <textarea id="inputArea" class="flex-grow p-4 outline-none text-lg leading-relaxed" placeholder="Type or paste multiple lines..."></textarea>
+                <div class="p-3 bg-gray-50 border-t text-xs text-gray-400 flex justify-between">
+                    <span>One entry per line</span>
+                    <span id="entryCount">0 Entries</span>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Result Modal -->
+    <div id="resultModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4">
+        <div class="bg-white rounded-2xl p-8 max-w-sm w-full text-center shadow-2xl transform scale-95 transition-transform">
+            <h3 class="text-gray-500 uppercase tracking-widest text-sm font-bold mb-2">The Winner is</h3>
+            <div id="winnerName" class="text-4xl font-black text-green-700 mb-6 break-words">YES</div>
+            <button id="closeModal" class="w-full bg-green-700 text-white py-3 rounded-lg font-bold hover:bg-green-800 transition">Done</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('wheelCanvas');
+        const ctx = canvas.getContext('2d');
+        const inputArea = document.getElementById('inputArea');
+        const spinBtn = document.getElementById('spinBtn');
+        const entryCountDisp = document.getElementById('entryCount');
+        const resultModal = document.getElementById('resultModal');
+        const winnerName = document.getElementById('winnerName');
+        const closeModal = document.getElementById('closeModal');
+        const shuffleBtn = document.getElementById('shuffleBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const muteBtn = document.getElementById('muteBtn');
+        const soundIcon = document.getElementById('soundIcon');
+
+        // Configuration
+        const COLORS = ['#1b5e20', '#afb42b', '#ffb300', '#fff59d'];
+        const TEXT_COLORS = ['#ffffff', '#ffffff', '#ffffff', '#333333'];
+        
+        let labels = ["YES", "NO", "YES", "NO", "YES", "NO", "YES", "NO"];
+        let currentRotation = 0;
+        let isSpinning = false;
+        let isMuted = false;
+
+        // Audio Context for synthesized sounds
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playTick() {
+            if (isMuted) return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.1);
+        }
+
+        function playWin() {
+            if (isMuted) return;
+            const notes = [523.25, 659.25, 783.99, 1046.50]; // C Major chord
+            notes.forEach((freq, i) => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime + (i * 0.1));
+                gain.gain.setValueAtTime(0.2, audioCtx.currentTime + (i * 0.1));
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + i + 1);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(audioCtx.currentTime + (i * 0.1));
+                osc.stop(audioCtx.currentTime + i + 1);
+            });
+        }
+
+        function drawWheel() {
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+            const radius = canvas.width / 2 - 10;
+            const sliceAngle = (2 * Math.PI) / labels.length;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            labels.forEach((label, i) => {
+                const angle = currentRotation + (i * sliceAngle);
+                
+                // Draw Slice
+                ctx.beginPath();
+                ctx.moveTo(centerX, centerY);
+                ctx.arc(centerX, centerY, radius, angle, angle + sliceAngle);
+                ctx.closePath();
+                ctx.fillStyle = COLORS[i % COLORS.length];
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // Draw Text
+                ctx.save();
+                ctx.translate(centerX, centerY);
+                ctx.rotate(angle + sliceAngle / 2);
+                ctx.textAlign = "right";
+                ctx.fillStyle = TEXT_COLORS[i % TEXT_COLORS.length];
+                ctx.font = "bold 24px Inter";
+                ctx.fillText(label, radius - 30, 10);
+                ctx.restore();
+            });
+
+            // Outer Border
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, radius, 0, 2 * Math.PI);
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 5;
+            ctx.stroke();
+        }
+
+        function updateLabels() {
+            const text = inputArea.value.trim();
+            labels = text ? text.split('\n').filter(l => l.trim() !== "") : ["?"];
+            entryCountDisp.innerText = `${labels.length} Entries`;
+            drawWheel();
+        }
+
+        function spin() {
+            if (isSpinning || labels.length === 0) return;
+            
+            isSpinning = true;
+            const spinDuration = 4000; // 4 seconds
+            const startRotation = currentRotation;
+            const extraSpins = (Math.random() * 5 + 5) * 2 * Math.PI;
+            const targetRotation = startRotation + extraSpins;
+            const startTime = performance.now();
+
+            let lastTickIndex = -1;
+
+            function animate(currentTime) {
+                const elapsed = currentTime - startTime;
+                const progress = Math.min(elapsed / spinDuration, 1);
+                
+                // Easing function: Cubic Out
+                const easeOut = 1 - Math.pow(1 - progress, 3);
+                
+                currentRotation = startRotation + (extraSpins * easeOut);
+                
+                // Sound logic: detect when pointer crosses a segment
+                const sliceAngle = (2 * Math.PI) / labels.length;
+                // Pointer is at 0 radians (right side)
+                const normalizedRotation = (currentRotation % (2 * Math.PI));
+                const currentTickIndex = Math.floor(((2 * Math.PI - normalizedRotation) % (2 * Math.PI)) / sliceAngle);
+                
+                if (currentTickIndex !== lastTickIndex) {
+                    playTick();
+                    lastTickIndex = currentTickIndex;
+                }
+
+                drawWheel();
+
+                if (progress < 1) {
+                    requestAnimationFrame(animate);
+                } else {
+                    isSpinning = false;
+                    const winningIndex = Math.floor(((2 * Math.PI - (currentRotation % (2 * Math.PI))) % (2 * Math.PI)) / sliceAngle);
+                    showResult(labels[winningIndex]);
+                }
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        function showResult(winner) {
+            winnerName.innerText = winner;
+            resultModal.classList.remove('hidden');
+            resultModal.classList.add('flex');
+            playWin();
+        }
+
+        // Event Listeners
+        inputArea.addEventListener('input', updateLabels);
+        spinBtn.addEventListener('click', spin);
+        
+        closeModal.addEventListener('click', () => {
+            resultModal.classList.add('hidden');
+            resultModal.classList.remove('flex');
+        });
+
+        shuffleBtn.addEventListener('click', () => {
+            labels.sort(() => Math.random() - 0.5);
+            inputArea.value = labels.join('\n');
+            drawWheel();
+        });
+
+        resetBtn.addEventListener('click', () => {
+            inputArea.value = "";
+            updateLabels();
+        });
+
+        muteBtn.addEventListener('click', () => {
+            isMuted = !isMuted;
+            soundIcon.innerHTML = isMuted 
+                ? '<path d="M11 5L6 9H2v6h4l5 4V5z"></path><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line>' 
+                : '<path d="M11 5L6 9H2v6h4l5 4V5z"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>';
+        });
+
+        // Initialize
+        inputArea.value = labels.join('\n');
+        updateLabels();
+    </script>
+</body>
+</html>
